@@ -138,6 +138,18 @@ daemon-backed inventory, missing-checkout removal, and inventory refresh in an
 isolated `KWT_HOME`, and runs the kwt inventory, host resolution, sidebar, and
 tmux attachment contracts.
 
+Run the optional git-annex linked-worktree inventory case through the existing
+kwt contract suite. Set `GHOSTHUB_TEST_GIT_ANNEX` to the path of your
+git-annex executable. The test creates a private disposable annex with no
+remote or payload. The usual contract suite can run without git-annex.
+
+```bash
+GHOSTHUB_TEST_GIT_ANNEX="$(command -v git-annex)" make test-kwt-contract
+```
+
+To test a candidate helper before changing Ghosthub's pin, pass
+`KWT_BINARY_PATH` to the same Make target.
+
 Test Zellij attachment inside a native libghostty surface on macOS:
 
 ```bash

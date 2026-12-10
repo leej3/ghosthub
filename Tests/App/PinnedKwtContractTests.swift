@@ -751,6 +751,22 @@ struct PinnedKwtContractTests {
 
     @Test("bare registered projects retain their linked worktree inventory")
     func bareProjectInventory() async throws {
+        try await linkedProjectInventory()
+    }
+
+    @Test(
+        "git-annex projects retain their linked worktree inventory",
+        .enabled(
+            if: ProcessInfo.processInfo.environment["GHOSTHUB_TEST_GIT_ANNEX"] != nil,
+            "Set GHOSTHUB_TEST_GIT_ANNEX to a git-annex executable"
+        )
+    )
+    func annexProjectInventory() async throws {
+        let annex = try #require(ProcessInfo.processInfo.environment["GHOSTHUB_TEST_GIT_ANNEX"])
+        try await linkedProjectInventory(annex: annex)
+    }
+
+    private func linkedProjectInventory(annex: String? = nil) async throws {
         guard ProcessInfo.processInfo.environment[
             "GHOSTHUB_RUN_PINNED_KWT_CONTRACT_TESTS"
         ] == "1" else { return }
@@ -775,7 +791,23 @@ struct PinnedKwtContractTests {
             )
         }
 
+        func run(_ executable: String, _ arguments: [String], in directory: URL) throws {
+            let result = AccountCommandRunner.runProcess(
+                executable: "/bin/sh",
+                arguments: [
+                    "-c", #"cd "$1" && shift && exec "$@""#, "fixture",
+                    directory.path, executable,
+                ] + arguments,
+                timeout: 30, environmentOverrides: environment
+            )
+            try #require(result.status == 0, Comment(rawValue: result.stderr))
+        }
+
         try initializeRepository(repository)
+        if let annex {
+            try run("/usr/bin/git", ["config", "--local", "annex.private", "true"], in: repository)
+            try run(annex, ["init", "inventory fixture"], in: repository)
+        }
         let registry = KwtProjectRegistryClient(
             localRunner: { runLoginShell("/bin/zsh", $0) },
             localBinaryPath: binary
@@ -783,15 +815,15 @@ struct PinnedKwtContractTests {
         let registered = try await registry.register(
             projectPath: repository.path, on: .local
         )
-        for arguments in [
+        try run(
+            "/usr/bin/git",
             ["worktree", "add", "--quiet", "-b", "topic", linked.path],
-            ["config", "core.bare", "true"],
-        ] {
-            let result = AccountCommandRunner.runProcess(
-                executable: "/usr/bin/git",
-                arguments: ["-C", repository.path] + arguments, timeout: 10
-            )
-            try #require(result.status == 0, Comment(rawValue: result.stderr))
+            in: repository
+        )
+        if let annex {
+            try run(annex, ["info"], in: linked)
+        } else {
+            try run("/usr/bin/git", ["config", "core.bare", "true"], in: repository)
         }
 
         let inventoryClient = KwtInventoryClient(
@@ -803,8 +835,8 @@ struct PinnedKwtContractTests {
         #expect(project.warning == nil)
         #expect(project.isComplete)
         #expect(project.project.repository == registered.repository)
-        try #require(project.worktrees.count == 1)
-        let worktree = try #require(project.worktrees.first)
+        #expect(project.worktrees.count == (annex == nil ? 1 : 2))
+        let worktree = try #require(project.worktrees.first(where: { $0.branch == "topic" }))
         let resolvedPath = URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path
         #expect(resolvedPath == linked.resolvingSymlinksInPath().path)
         #expect(worktree.branch == "topic")
