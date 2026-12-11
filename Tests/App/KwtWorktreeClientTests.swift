@@ -328,6 +328,38 @@ struct KwtWorktreeClientTests {
         #expect(recorder.command?.contains("--force") == false)
     }
 
+    @Test("local removal can require the confirmed session to stay absent")
+    func guardedLocalRemoval() async throws {
+        let recorder = CommandRecorder()
+        let client = KwtWorktreeClient(
+            localRunner: { shell, command in
+                recorder.record(shell: shell, command: command)
+                return (0, "")
+            },
+            localBinaryPath: "/Applications/Ghost Hub.app/Contents/Helpers/kwt",
+            loginShellProvider: { "/bin/zsh" }
+        )
+
+        try await client.remove(
+            worktreePath: "/worktrees/ghost hub/feature",
+            generation: "0123456789abcdef0123456789abcdef",
+            projectPath: "/code/ghost hub",
+            absentSession: ("guarded", "kwt"),
+            on: .local
+        )
+
+        #expect(recorder.command?.contains(
+            "cd -- '/code/ghost hub'"
+        ) == true)
+        #expect(recorder.command?.contains(
+            "remove --if-session-absent --if-session-name 'guarded' --if-session-socket-name 'kwt' --if-generation "
+                + "'0123456789abcdef0123456789abcdef' "
+                + "'/worktrees/ghost hub/feature'"
+        ) == true)
+        #expect(recorder.command?.contains("--delete-branch") == false)
+        #expect(recorder.command?.contains("--force") == false)
+    }
+
     @Test("worktree changes preserve the exact kwt inspection contract")
     func worktreeChanges() async throws {
         let recorder = CommandRecorder()

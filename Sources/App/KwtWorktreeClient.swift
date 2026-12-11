@@ -16,6 +16,7 @@ enum KwtWorktreeError: Error, Equatable, LocalizedError {
     case removalChangesChanged
     case removalPreflightUnavailable(host: String, message: String)
     case sessionStartedAfterConfirmation(session: String)
+    case stopSessionBeforeRemoval(session: String)
     case commandFailed(host: String, status: Int32)
     case removalFailed(host: String, status: Int32)
     case changeInspectionFailed(
@@ -58,6 +59,8 @@ enum KwtWorktreeError: Error, Equatable, LocalizedError {
                 + " Review the updated removal warning and try again."
         case let .removalPreflightUnavailable(host, message):
             return "kwt could not verify the worktree on \(host): \(message)"
+        case let .stopSessionBeforeRemoval(session):
+            return "Stop tmux session “\(session)” before removing this worktree."
         case let .sessionStartedAfterConfirmation(session):
             return "Tmux session “\(session)” started after confirmation. Review the"
                 + " updated removal warning and try again."
@@ -291,6 +294,7 @@ struct KwtWorktreeClient: Sendable {
         generation: String,
         projectPath: String,
         force: Bool = false,
+        absentSession: (name: String, socket: String?)? = nil,
         expectedRouteIdentity: String? = nil,
         on host: CommandHost
     ) async throws {
@@ -319,6 +323,7 @@ struct KwtWorktreeClient: Sendable {
             generation: generation,
             projectPath: projectPath,
             force: force,
+            absentSession: absentSession,
             platform: platform,
             binaryPrelude: binaryPrelude,
             windowsKwtRelativePath: windowsKwtRelativePath
@@ -563,6 +568,7 @@ struct KwtWorktreeClient: Sendable {
         generation: String,
         projectPath: String,
         force: Bool,
+        absentSession: (name: String, socket: String?)?,
         platform: SSHHostInfo.Platform,
         binaryPrelude: String,
         windowsKwtRelativePath: String?
@@ -583,10 +589,19 @@ struct KwtWorktreeClient: Sendable {
                 managedRelativePath: windowsKwtRelativePath
             )
         }
+        var sessionGuard = ""
+        if let absentSession {
+            sessionGuard = " --if-session-absent --if-session-name "
+                + shellQuotedCommandArgument(absentSession.name)
+            if let socket = absentSession.socket {
+                sessionGuard += " --if-session-socket-name " + shellQuotedCommandArgument(socket)
+            }
+        }
         return binaryPrelude
             + "cd -- \(shellQuotedCommandArgument(projectPath)) || exit $?; "
             + "exec \"$ghosthub_kwt_path\" remove"
             + (force ? " --force" : "")
+            + sessionGuard
             + " --if-generation "
             + shellQuotedCommandArgument(generation)
             + " "

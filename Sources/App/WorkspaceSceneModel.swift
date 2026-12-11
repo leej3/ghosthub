@@ -1078,6 +1078,7 @@ final class WorkspaceSceneModel: ObservableObject {
     private let kwtRemoteProvisioner: KwtRemoteProvisioner
     private let kwtRemoteInstaller: KwtRemoteInstalling
     private let kwtWorktreeCreator: KwtWorktreeCreator
+    private let requiresAbsentLocalSession: Bool
     private let kwtWorktreeRemover: KwtWorktreeRemover
     private let kwtForceWorktreeRemover: KwtWorktreeRemover
     private let kwtWorktreeChangeReader: KwtWorktreeChangeReader
@@ -1438,6 +1439,9 @@ final class WorkspaceSceneModel: ObservableObject {
                 on: host
             )
         },
+        requiresAbsentLocalSession: Bool = Bundle.main.object(
+            forInfoDictionaryKey: "GhosthubKwtRequiresAbsentLocalSession"
+        ) as? Bool ?? false,
         kwtWorktreeRemover: @escaping KwtWorktreeRemover = {
             worktreePath, generation, projectPath, routeIdentity, host in
             try await KwtWorktreeClient().remove(
@@ -1896,6 +1900,7 @@ final class WorkspaceSceneModel: ObservableObject {
         self.kwtRemoteProvisioner = kwtRemoteProvisioner
         self.kwtRemoteInstaller = kwtRemoteInstaller
         self.kwtWorktreeCreator = kwtWorktreeCreator
+        self.requiresAbsentLocalSession = requiresAbsentLocalSession
         self.kwtWorktreeRemover = kwtWorktreeRemover
         self.kwtForceWorktreeRemover = kwtForceWorktreeRemover
         self.kwtWorktreeChangeReader = kwtWorktreeChangeReader
@@ -3478,6 +3483,9 @@ final class WorkspaceSceneModel: ObservableObject {
         } else {
             sessionKillRequest = nil
         }
+        if requiresAbsentLocalSession, host == .local, let sessionKillRequest {
+            throw KwtWorktreeError.stopSessionBeforeRemoval(session: sessionKillRequest.session.name)
+        }
         if let sessionKillRequest,
            sessionKillRequest.routeIdentity != routeIdentity {
             throw KwtWorktreeError.removalHostChanged
@@ -3664,6 +3672,9 @@ final class WorkspaceSceneModel: ObservableObject {
 
         do {
             if let sessionKillRequest = request.sessionKillRequest {
+                if requiresAbsentLocalSession, confirmedHost == .local {
+                    throw KwtWorktreeError.stopSessionBeforeRemoval(session: sessionKillRequest.session.name)
+                }
                 try await killTmuxSession(sessionKillRequest)
                 terminatedSession = true
                 requiresWorkspaceReestablishment = true
@@ -3680,16 +3691,25 @@ final class WorkspaceSceneModel: ObservableObject {
                 }
             } else {
                 do {
-                    let remover = request.forceRemoval
-                        ? kwtForceWorktreeRemover
-                        : kwtWorktreeRemover
-                    try await remover(
-                        worktree.path,
-                        generation,
-                        project.rootPath,
-                        request.routeIdentity,
-                        confirmedHost
-                    )
+                    if requiresAbsentLocalSession, confirmedHost == .local,
+                       let name = worktree.tmuxSessionName {
+                        try await KwtWorktreeClient().remove(
+                            worktreePath: worktree.path, generation: generation,
+                            projectPath: project.rootPath, force: request.forceRemoval,
+                            absentSession: (name, worktree.tmuxSocketName), on: .local
+                        )
+                    } else {
+                        let remover = request.forceRemoval
+                            ? kwtForceWorktreeRemover
+                            : kwtWorktreeRemover
+                        try await remover(
+                            worktree.path,
+                            generation,
+                            project.rootPath,
+                            request.routeIdentity,
+                            confirmedHost
+                        )
+                    }
                 } catch {
                     let removalError = error
                     requiresWorkspaceReestablishment = terminatedSession

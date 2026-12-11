@@ -112,6 +112,28 @@ extension WorkspaceWorktreeRemovalTests {
     }
 
     @MainActor
+    @Test("a helper requiring absent sessions keeps a live local session")
+    func guardedRemovalRequiresSeparateSessionStop() async throws {
+        let fixture = try removalFixture(runningSession: true)
+        let model = try makeModel(
+            database: fixture.environment.database,
+            localHostID: fixture.environment.host.id,
+            snapshot: fixture.snapshot,
+            requiresAbsentLocalSession: true,
+            tmuxSessionKiller: { _, _, _ in
+                Issue.record("Removal preparation terminated a live session")
+            },
+            tmuxSessionIdentityReader: { _, _ in
+                TmuxSessionIdentity(serverPID: "31415", sessionID: "$8", createdAt: "1721552400")
+            }
+        )
+        await #expect(throws: KwtWorktreeError.stopSessionBeforeRemoval(session: "kwt-ghosthub-feature")) {
+            _ = try await model.prepareWorktreeRemoval(fixture.removable.id)
+        }
+        await model.shutdown()
+    }
+
+    @MainActor
     @Test(
         "live session removal leaves a same-path worktree on another host"
     )

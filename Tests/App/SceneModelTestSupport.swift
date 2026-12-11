@@ -380,6 +380,7 @@ func makeModel(
             on: host
         )
     },
+    requiresAbsentLocalSession: Bool = false,
     kwtWorktreeRemover: @escaping WorkspaceSceneModel.KwtWorktreeRemover = {
         worktreePath, generation, projectPath, routeIdentity, host in
         try await KwtWorktreeClient().remove(
@@ -704,6 +705,7 @@ func makeModel(
         kwtRemoteProvisioner: kwtRemoteProvisioner,
         kwtRemoteInstaller: kwtRemoteInstaller,
         kwtWorktreeCreator: kwtWorktreeCreator,
+        requiresAbsentLocalSession: requiresAbsentLocalSession,
         kwtWorktreeRemover: kwtWorktreeRemover,
         kwtForceWorktreeRemover: kwtForceWorktreeRemover,
         kwtWorktreeChangeReader: kwtWorktreeChangeReader,
