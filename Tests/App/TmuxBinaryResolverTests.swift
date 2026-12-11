@@ -671,7 +671,7 @@ struct TmuxBinaryResolverTests {
           printf 'tmux 3.6a\n'
           exit 0
         fi
-        if [ "\(defaultAvailable)" = true ] && [ "$2" = default ] && [ "$3" = list-sessions ]; then
+        if [ "\(defaultAvailable)" = true ] && [ "$1" = -u ] && [ "$3" = default ] && [ "$4" = list-sessions ]; then
           printf 'GHOSTHUB_TMUX_SESSION\t\t1\t101\t$1\t1000\t80\t24\ton\t\tdesk\n'
           exit 0
         fi
@@ -731,13 +731,13 @@ struct TmuxBinaryResolverTests {
           printf 'tmux 3.6a\n'
           exit 0
         fi
-        if [ "$3" = list-sessions ]; then
+        if [ "$1" = -u ] && [ "$4" = list-sessions ]; then
           socket=""; name=desk
-          if [ "$2" = kwt ]; then socket=kwt; name=repo--main; fi
+          if [ "$3" = kwt ]; then socket=kwt; name=repo--main; fi
           printf 'GHOSTHUB_TMUX_SESSION\t%s\t1\t101\t$1\t1000\t80\t24\ton\t\t%s\n' "$socket" "$name"
           exit 0
         fi
-        printf 'no server running on /tmp/tmux-501/%s\n' "$2" >&2
+        printf 'no server running on /tmp/tmux-501/%s\n' "$3" >&2
         exit 1
         """.write(to: tmux, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes(

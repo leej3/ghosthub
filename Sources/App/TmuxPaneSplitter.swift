@@ -530,7 +530,7 @@ struct TmuxPaneSplitter: Sendable {
                       || byte >= 97 && byte <= 122
               })
         else { return "exit 75" }
-        var arguments = TmuxSocketEnvironment.commandPrefix(socketName: socketName) + [tmuxPath]
+        var arguments = TmuxSocketEnvironment.commandPrefix(socketName: socketName) + [tmuxPath, "-u"]
         if let socketName, !socketName.isEmpty {
             arguments += ["-L", socketName]
         }

@@ -672,7 +672,7 @@ struct TmuxSessionKillerTests {
         #expect(commands[0].contains("GHOSTHUB_TMUX_DIAGNOSTIC"))
         #expect(commands[0].contains(" 2>&1"))
         #expect(commands[1].contains(
-            "'/usr/bin/tmux' '-L' 'protected' 'display-message'"
+            "'/usr/bin/tmux' '-u' '-L' 'protected' 'display-message'"
                 + " '-p' '-t' '=worker:'"
         ))
     }

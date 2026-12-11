@@ -393,7 +393,7 @@ struct TmuxBinaryResolver: Sendable {
                 ? "printf '%s\\t%s\\n' \(kwtFailureMarker) \"$ghosthub_tmux_status\""
                 : "exit \"$ghosthub_tmux_status\""
             return "; ghosthub_tmux_output=$(" + prefix
-                + "\"$ghosthub_tmux_path\" -L "
+                + "\"$ghosthub_tmux_path\" -u -L "
                 + shellQuotedCommandArgument(socketName ?? "default")
                 + " list-sessions -F "
                 + shellQuotedCommandArgument(discoveryFormat(socketName: socketName))
@@ -402,7 +402,7 @@ struct TmuxBinaryResolver: Sendable {
                 + "printf '%s\\n' \"$ghosthub_tmux_output\"; "
                 // Agent state is best effort: a failure here must not
                 // fail discovery of the sessions themselves.
-                + prefix + "\"$ghosthub_tmux_path\" -L "
+                + prefix + "\"$ghosthub_tmux_path\" -u -L "
                 + shellQuotedCommandArgument(socketName ?? "default")
                 + " list-panes -a -f "
                 + shellQuotedCommandArgument("#{@kwt_agent}")

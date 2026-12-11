@@ -400,7 +400,7 @@ struct TmuxSessionKiller: Sendable {
         socketName: String?,
         platform: SSHHostInfo.Platform
     ) -> String {
-        var arguments = [tmuxPath]
+        var arguments = platform == .posix ? [tmuxPath, "-u"] : [tmuxPath]
         if let socketName {
             arguments.append(contentsOf: ["-L", socketName])
         }
